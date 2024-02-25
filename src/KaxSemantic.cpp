@@ -141,7 +141,7 @@ DEFINE_MKX_MASTER(KaxClusterSilentTracks, 0x5854, KaxCluster, false, "ClusterSil
 DEFINE_MKX_UINTEGER(KaxClusterSilentTrackNumber, 0x58D7, KaxClusterSilentTracks, "ClusterSilentTrackNumber", VERSION_DEPRECATED)
 DEFINE_MKX_UINTEGER(KaxClusterPosition, 0xA7, KaxCluster, "ClusterPosition", VERSION_MATROSKA_UP_TO_V4)
 DEFINE_MKX_UINTEGER(KaxClusterPrevSize, 0xAB, KaxCluster, "ClusterPrevSize", VERSION_ALL_MATROSKA)
-DEFINE_MKX_BINARY_CONS(KaxSimpleBlock, 0xA3, KaxCluster, "SimpleBlock", KaxInternalBlock::ValidateSize, VERSION_SINCE_V2)
+DEFINE_MKX_BINARY_CONS(KaxSimpleBlock, 0xA3, KaxCluster, "SimpleBlock", KaxInternalBlock::SizeIsValid, VERSION_SINCE_V2)
 
 DEFINE_START_SEMANTIC(KaxBlockGroup)
 DEFINE_SEMANTIC_ITEM(true, true, KaxBlock)
@@ -158,7 +158,7 @@ DEFINE_SEMANTIC_ITEM(false, true, KaxReferenceFrame)
 DEFINE_END_SEMANTIC(KaxBlockGroup)
 
 DEFINE_MKX_MASTER_CONS(KaxBlockGroup, 0xA0, KaxCluster, false, "BlockGroup", VERSION_ALL_MATROSKA)
-DEFINE_MKX_BINARY_CONS(KaxBlock, 0xA1, KaxBlockGroup, "Block", KaxInternalBlock::ValidateSize, VERSION_ALL_MATROSKA)
+DEFINE_MKX_BINARY_CONS(KaxBlock, 0xA1, KaxBlockGroup, "Block", KaxInternalBlock::SizeIsValid, VERSION_ALL_MATROSKA)
 DEFINE_MKX_BINARY_CONS(KaxBlockVirtual, 0xA2, KaxBlockGroup, "BlockVirtual", libebml::EbmlBinary::SizeIsValid, VERSION_DEPRECATED)
 
 DEFINE_START_SEMANTIC(KaxBlockAdditions)

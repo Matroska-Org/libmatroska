@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        cxx: ['g++-14', 'clang++-18']
+        cxx: ['clang++-22']
     env:
       CMAKE_OPTIONS: -DBUILD_TESTING=ON -G Ninja
       CMAKE_MATROSKA_OPTIONS: -DBUILD_EXAMPLES=ON

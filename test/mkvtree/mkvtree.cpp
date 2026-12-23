@@ -25,6 +25,7 @@
 using namespace libebml;
 
 #ifdef _WIN32
+# include <winapifamily.h>
 # if !WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)
 #define localtime(x)  nullptr
 # endif // UWP, Xbox, etc

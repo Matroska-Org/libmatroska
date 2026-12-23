@@ -7,9 +7,10 @@ on:
 
 jobs:
   build_libmatroska:
-    name: ${{ matrix.config }} libmatroska (${{ matrix.lib.name }}) for Windows
-    runs-on: windows-latest
+    name: ${{ matrix.config }} libmatroska ${{ matrix.arch.name }} (${{ matrix.lib.name }})
+    runs-on: ${{ matrix.arch.runner }}
     env:
+      CMAKE_OPTIONS: -DDEV_MODE=ON -DCMAKE_CXX_FLAGS_INIT="-DWINVER=0x0501"
       CMAKE_MATROSKA_OPTIONS: -DBUILD_EXAMPLES=ON
     strategy:
       fail-fast: false
@@ -19,6 +20,10 @@ jobs:
           { "name": "static", "option": "-DBUILD_SHARED_LIBS=OFF"},
           { "name": "shared", "option": "-DBUILD_SHARED_LIBS=ON"},
           { "name": "auto",   "option": ""},
+        ]
+        arch: [
+          { "name": "x64",   "option": "x64",   "runner": "windows-latest"},
+          { "name": "arm64", "option": "arm64", "runner": "windows-11-arm"},
         ]
     steps:
       - name: Get pushed code

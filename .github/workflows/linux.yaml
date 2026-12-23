@@ -7,10 +7,10 @@ on:
 
 jobs:
   Latest:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       matrix:
-        cxx: ['g++-14', 'clang++-18']
+        cxx: ['', 'clang++-22']
     env:
       CMAKE_OPTIONS: -DDEV_MODE=ON -DBUILD_TESTING=ON -G Ninja
       CMAKE_MATROSKA_OPTIONS: -DBUILD_EXAMPLES=ON
@@ -89,7 +89,7 @@ jobs:
         run: cmake --install _build --prefix ${GITHUB_WORKSPACE}/_built
 
   Alpine:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         platform: ['armhf']

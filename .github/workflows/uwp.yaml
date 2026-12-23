@@ -8,14 +8,14 @@ on:
 jobs:
   build_libmatroska:
     name: libmatroska ${{ matrix.arch.name }} ${{ matrix.config }}
-    runs-on: windows-latest
+    runs-on: ${{ matrix.arch.runner }}
     strategy:
       fail-fast: false
       matrix:
         config: [Debug, Release]
         arch: [
-          { "name": "x64",   "option": "x64"},
-          { "name": "arm64", "option": "arm64"},
+          { "name": "x64",   "option": "x64",   "runner": "windows-latest"},
+          { "name": "arm64", "option": "arm64", "runner": "windows-11-arm"},
         ]
     env:
       CMAKE_OPTIONS: -DDEV_MODE=ON -DCMAKE_SYSTEM_NAME="WindowsStore" -DCMAKE_SYSTEM_VERSION="10.0" -DCMAKE_CXX_FLAGS_INIT="-DWINVER=0x0A00 -DWINAPI_FAMILY=WINAPI_FAMILY_PC_APP"

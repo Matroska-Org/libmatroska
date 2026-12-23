@@ -8,7 +8,7 @@ on:
 jobs:
   build_libmatroska:
     name: ${{ matrix.config }} libmatroska ${{ matrix.arch.name }} (${{ matrix.lib.name }})
-    runs-on: windows-latest
+    runs-on: ${{ matrix.arch.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -19,9 +19,9 @@ jobs:
           { "name": "auto",   "option": ""},
         ]
         arch: [
-          { "name": "x64",   "option": "x64"},
-          { "name": "x86",   "option": "win32"},
-          { "name": "arm64", "option": "arm64"},
+          { "name": "x64",   "option": "x64",   "runner": "windows-latest"},
+          { "name": "x86",   "option": "win32", "runner": "windows-latest"},
+          { "name": "arm64", "option": "arm64", "runner": "windows-11-arm"},
         ]
     env:
       CMAKE_OPTIONS: -DDEV_MODE=ON -DCMAKE_CXX_FLAGS_INIT="-DWINVER=0x0501"

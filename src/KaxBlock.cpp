@@ -60,6 +60,8 @@ DataBuffer * DataBuffer::Clone()
 
 SimpleDataBuffer::SimpleDataBuffer(const SimpleDataBuffer & ToClone)
   :DataBuffer(static_cast<binary *>(malloc(ToClone.mySize * sizeof(binary))), ToClone.mySize, myFreeBuffer)
+  ,Offset(ToClone.Offset)
+  ,BaseBuffer(myBuffer)
 {
   assert(myBuffer);
   memcpy(myBuffer, ToClone.myBuffer ,mySize );

@@ -25,8 +25,9 @@ jobs:
       - name: Checkout libebml
         uses: actions/checkout@v7
         with:
-          repository: Matroska-Org/libebml
+          repository: robUx4/libebml
           path: libebml
+          ref: spec_length
           # minimum version we support ref: 'release-1.4.3'
 
       - name: Configure libebml
@@ -66,8 +67,9 @@ jobs:
       - name: Checkout libebml
         uses: actions/checkout@v7
         with:
-          repository: Matroska-Org/libebml
+          repository: robUx4/libebml
           path: libebml
+          ref: spec_length
           # minimum version we support ref: 'release-1.4.3'
 
       - name: Configure libebml
@@ -113,8 +115,9 @@ jobs:
       - name: Checkout libebml
         uses: actions/checkout@v7
         with:
-          repository: Matroska-Org/libebml
+          repository: robUx4/libebml
           path: libebml
+          ref: spec_length
           # minimum version we support ref: 'release-1.4.3'
 
       - name: Configure libebml
@@ -155,8 +158,9 @@ jobs:
       - name: Checkout libebml
         uses: actions/checkout@v7
         with:
-          repository: Matroska-Org/libebml
+          repository: robUx4/libebml
           path: libebml
+          ref: spec_length
           # minimum version we support ref: 'release-1.4.3'
 
       - name: Configure libebml

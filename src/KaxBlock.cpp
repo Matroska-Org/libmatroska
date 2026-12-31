@@ -581,9 +581,13 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               FrameSize = 0;
               std::uint8_t Value;
               do {
+                if (LastBufferSize == 0)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
                 Value = Mem.GetUInt8();
-                FrameSize += Value;
                 LastBufferSize--;
+                if (FrameSize > LastBufferSize || Value > LastBufferSize - FrameSize)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
+                FrameSize += Value;
               } while (Value == 0xFF);
               SizeList[Index] = FrameSize;
               LastBufferSize -= FrameSize;
@@ -713,11 +717,14 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               // get the size of the frame
               FrameSize = 0;
               do {
-                Result += input.read(_TempHead, 1);
-                FrameSize += static_cast<std::uint8_t>(_TempHead[0]);
-                if (FrameSize > TotalLacedSize)
+                if (LastBufferSize == 0)
                   throw SafeReadIOCallback::EndOfStreamX(0);
+                Result += input.read(_TempHead, 1);
                 LastBufferSize--;
+                if (FrameSize > LastBufferSize ||
+                    static_cast<std::uint8_t>(_TempHead[0]) > LastBufferSize - FrameSize)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
+                FrameSize += static_cast<std::uint8_t>(_TempHead[0]);
 
                 FirstFrameLocation++;
               } while (_TempHead[0] == 0xFF);

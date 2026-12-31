@@ -594,11 +594,16 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
             }
             SizeList[Index] = LastBufferSize;
             break;
-          case LACING_EBML:
+          case LACING_EBML: {
+            if (LastBufferSize == 0)
+              throw SafeReadIOCallback::EndOfStreamX(0);
             SizeRead = LastBufferSize;
-            FrameSize = ReadCodedSizeValue(BufferStart + Mem.GetPosition(), SizeRead, SizeUnknown);
-            if (!FrameSize || (static_cast<std::uint32_t>(FrameSize + SizeRead) > LastBufferSize))
+            const auto CodedFrameSize = ReadCodedSizeValue(BufferStart + Mem.GetPosition(), SizeRead, SizeUnknown);
+            if (SizeRead == 0 || SizeRead > LastBufferSize)
               throw SafeReadIOCallback::EndOfStreamX(SizeRead);
+            if (CodedFrameSize == 0 || CodedFrameSize > LastBufferSize - SizeRead)
+              throw SafeReadIOCallback::EndOfStreamX(SizeRead);
+            FrameSize = static_cast<std::int32_t>(CodedFrameSize);
             SizeList[0] = FrameSize;
             Mem.Skip(SizeRead);
             LastBufferSize -= FrameSize + SizeRead;
@@ -620,6 +625,7 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
             if (Index <= FrameNum) // Safety check if FrameNum == 0
               SizeList[Index] = LastBufferSize;
             break;
+          }
           case LACING_FIXED:
             for (Index=0; Index<=FrameNum; Index++) {
               // get the size of the frame
@@ -741,18 +747,21 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               Index = 0;
             else {
               binary length_buf[8];
-              if (input.read(length_buf, 1) != 1)
+              if (LastBufferSize == 0 || input.read(length_buf, 1) != 1)
                 throw SafeReadIOCallback::EndOfStreamX(0);
 
               // get the length of the EBML coded value
               SizeRead = EBMLCodecLength(length_buf[0]);
+              if (SizeRead > LastBufferSize)
+                throw SafeReadIOCallback::EndOfStreamX(0);
               // read remaining needed bytes
               if (SizeRead > 1 && input.read(&length_buf[1], SizeRead - 1) != SizeRead - 1)
                 throw SafeReadIOCallback::EndOfStreamX(0);
 
-              FrameSize = ReadCodedSizeValue(length_buf, SizeRead, SizeUnknown);
-              if (FrameSize > TotalLacedSize)
+              const auto CodedFrameSize = ReadCodedSizeValue(length_buf, SizeRead, SizeUnknown);
+              if (CodedFrameSize > LastBufferSize - SizeRead)
                 throw SafeReadIOCallback::EndOfStreamX(0);
+              FrameSize = static_cast<std::uint32_t>(CodedFrameSize);
 
               FirstFrameLocation += SizeRead;
               SizeList[0] = FrameSize;

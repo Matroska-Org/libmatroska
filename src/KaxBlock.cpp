@@ -561,6 +561,8 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
         SizeList.resize(1);
         SizeList[0] = GetSize() - BlockHeadSize;
       } else {
+        if (GetSize() < static_cast<std::uint64_t>(BlockHeadSize) + 1)
+          throw SafeReadIOCallback::EndOfStreamX(0);
         // read the number of frames in the lace
         std::uint32_t LastBufferSize = GetSize() - BlockHeadSize - 1; // 1 for number of frame
         const unsigned FrameNum = Mem.GetUInt8(); // number of frames in the lace - 1
@@ -691,6 +693,8 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
 
       // put all Frames in the list
       if (mLacing != LACING_NONE) {
+        if (GetSize() < static_cast<std::uint64_t>(BlockHeadSize) + 1)
+          throw SafeReadIOCallback::EndOfStreamX(0);
         // read the number of frames in the lace
         const std::uint32_t TotalLacedSize = GetSize() - BlockHeadSize - 1; // 1 for number of frame
         std::uint32_t LastBufferSize = TotalLacedSize;

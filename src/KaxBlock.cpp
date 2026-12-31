@@ -610,14 +610,19 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
 
             for (Index=1; Index<FrameNum; Index++) {
               // get the size of the frame
+              if (LastBufferSize == 0)
+                throw SafeReadIOCallback::EndOfStreamX(0);
               SizeRead = LastBufferSize;
               auto FrameSizeDiff = ReadSignedVINT(BufferStart + Mem.GetPosition(), SizeRead);
+              if (SizeRead == 0 || SizeRead > LastBufferSize)
+                throw SafeReadIOCallback::EndOfStreamX(SizeRead);
               if (FrameSizeDiff < 0 && FrameSize <= -FrameSizeDiff)
                 // invalid negative or 0 frame size
                 throw SafeReadIOCallback::EndOfStreamX(SizeRead);
-              FrameSize += FrameSizeDiff;
-              if (!FrameSize || (static_cast<std::uint32_t>(FrameSize + SizeRead) > LastBufferSize))
+              const auto NewFrameSize = static_cast<std::int64_t>(FrameSize) + FrameSizeDiff;
+              if (NewFrameSize <= 0 || NewFrameSize > LastBufferSize - SizeRead)
                 throw SafeReadIOCallback::EndOfStreamX(SizeRead);
+              FrameSize = static_cast<std::int32_t>(NewFrameSize);
               SizeList[Index] = FrameSize;
               Mem.Skip(SizeRead);
               LastBufferSize -= FrameSize + SizeRead;
@@ -768,11 +773,13 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               LastBufferSize -= FrameSize + SizeRead;
 
               for (Index=1; Index<FrameNum; Index++) {
-                if (input.read(length_buf, 1) != 1)
+                if (LastBufferSize == 0 || input.read(length_buf, 1) != 1)
                   throw SafeReadIOCallback::EndOfStreamX(0);
 
                 // get the length of the EBML coded value
                 SizeRead = EBMLCodecLength(length_buf[0]);
+                if (SizeRead > LastBufferSize)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
                 // read remaining needed bytes
                 if (SizeRead > 1 && input.read(&length_buf[1], SizeRead - 1) != SizeRead - 1)
                   throw SafeReadIOCallback::EndOfStreamX(0);
@@ -781,9 +788,10 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
                 if (FrameSizeDiff < 0 && FrameSize <= -FrameSizeDiff)
                   // invalid negative or 0 frame size
                   throw SafeReadIOCallback::EndOfStreamX(0);
-                FrameSize += FrameSizeDiff;
-                if (FrameSize > TotalLacedSize)
+                const auto NewFrameSize = static_cast<std::int64_t>(FrameSize) + FrameSizeDiff;
+                if (NewFrameSize > LastBufferSize - SizeRead)
                   throw SafeReadIOCallback::EndOfStreamX(0);
+                FrameSize = static_cast<std::uint32_t>(NewFrameSize);
 
                 FirstFrameLocation += SizeRead;
                 SizeList[Index] = FrameSize;

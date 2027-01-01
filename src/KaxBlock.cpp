@@ -563,6 +563,8 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
         SizeList.resize(1);
         SizeList[0] = GetSize() - BlockHeadSize;
       } else {
+        if (GetSize() < static_cast<std::uint64_t>(BlockHeadSize) + 1)
+          throw SafeReadIOCallback::EndOfStreamX(0);
         // read the number of frames in the lace
         std::uint32_t LastBufferSize = GetSize() - BlockHeadSize - 1; // 1 for number of frame
         const unsigned FrameNum = Mem.GetUInt8(); // number of frames in the lace - 1
@@ -581,34 +583,48 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               FrameSize = 0;
               std::uint8_t Value;
               do {
+                if (LastBufferSize == 0)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
                 Value = Mem.GetUInt8();
-                FrameSize += Value;
                 LastBufferSize--;
+                if (FrameSize > LastBufferSize || Value > LastBufferSize - FrameSize)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
+                FrameSize += Value;
               } while (Value == 0xFF);
               SizeList[Index] = FrameSize;
               LastBufferSize -= FrameSize;
             }
             SizeList[Index] = LastBufferSize;
             break;
-          case LACING_EBML:
+          case LACING_EBML: {
+            if (LastBufferSize == 0)
+              throw SafeReadIOCallback::EndOfStreamX(0);
             SizeRead = LastBufferSize;
-            FrameSize = ReadCodedSizeValue(BufferStart + Mem.GetPosition(), SizeRead, SizeUnknown);
-            if (!FrameSize || (static_cast<std::uint32_t>(FrameSize + SizeRead) > LastBufferSize))
+            const auto CodedFrameSize = ReadCodedSizeValue(BufferStart + Mem.GetPosition(), SizeRead, SizeUnknown);
+            if (SizeRead == 0 || SizeRead > LastBufferSize)
               throw SafeReadIOCallback::EndOfStreamX(SizeRead);
+            if (CodedFrameSize == 0 || CodedFrameSize > LastBufferSize - SizeRead)
+              throw SafeReadIOCallback::EndOfStreamX(SizeRead);
+            FrameSize = static_cast<std::int32_t>(CodedFrameSize);
             SizeList[0] = FrameSize;
             Mem.Skip(SizeRead);
             LastBufferSize -= FrameSize + SizeRead;
 
             for (Index=1; Index<FrameNum; Index++) {
               // get the size of the frame
+              if (LastBufferSize == 0)
+                throw SafeReadIOCallback::EndOfStreamX(0);
               SizeRead = LastBufferSize;
               auto FrameSizeDiff = ReadSignedVINT(BufferStart + Mem.GetPosition(), SizeRead);
+              if (SizeRead == 0 || SizeRead > LastBufferSize)
+                throw SafeReadIOCallback::EndOfStreamX(SizeRead);
               if (FrameSizeDiff < 0 && FrameSize <= -FrameSizeDiff)
                 // invalid negative or 0 frame size
                 throw SafeReadIOCallback::EndOfStreamX(SizeRead);
-              FrameSize += FrameSizeDiff;
-              if (!FrameSize || (static_cast<std::uint32_t>(FrameSize + SizeRead) > LastBufferSize))
+              const auto NewFrameSize = static_cast<std::int64_t>(FrameSize) + FrameSizeDiff;
+              if (NewFrameSize <= 0 || NewFrameSize > LastBufferSize - SizeRead)
                 throw SafeReadIOCallback::EndOfStreamX(SizeRead);
+              FrameSize = static_cast<std::int32_t>(NewFrameSize);
               SizeList[Index] = FrameSize;
               Mem.Skip(SizeRead);
               LastBufferSize -= FrameSize + SizeRead;
@@ -616,6 +632,7 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
             if (Index <= FrameNum) // Safety check if FrameNum == 0
               SizeList[Index] = LastBufferSize;
             break;
+          }
           case LACING_FIXED:
             for (Index=0; Index<=FrameNum; Index++) {
               // get the size of the frame
@@ -693,6 +710,8 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
 
       // put all Frames in the list
       if (mLacing != LACING_NONE) {
+        if (GetSize() < static_cast<std::uint64_t>(BlockHeadSize) + 1)
+          throw SafeReadIOCallback::EndOfStreamX(0);
         // read the number of frames in the lace
         const std::uint32_t TotalLacedSize = GetSize() - BlockHeadSize - 1; // 1 for number of frame
         std::uint32_t LastBufferSize = TotalLacedSize;
@@ -711,11 +730,14 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               // get the size of the frame
               FrameSize = 0;
               do {
-                Result += input.read(_TempHead, 1);
-                FrameSize += static_cast<std::uint8_t>(_TempHead[0]);
-                if (FrameSize > TotalLacedSize)
+                if (LastBufferSize == 0)
                   throw SafeReadIOCallback::EndOfStreamX(0);
+                Result += input.read(_TempHead, 1);
                 LastBufferSize--;
+                if (FrameSize > LastBufferSize ||
+                    static_cast<std::uint8_t>(_TempHead[0]) > LastBufferSize - FrameSize)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
+                FrameSize += static_cast<std::uint8_t>(_TempHead[0]);
 
                 FirstFrameLocation++;
               } while (_TempHead[0] == 0xFF);
@@ -732,29 +754,34 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
               Index = 0;
             else {
               binary length_buf[8];
-              if (input.read(length_buf, 1) != 1)
+              if (LastBufferSize == 0 || input.read(length_buf, 1) != 1)
                 throw SafeReadIOCallback::EndOfStreamX(0);
 
               // get the length of the EBML coded value
               SizeRead = EBMLCodecLength(length_buf[0]);
+              if (SizeRead > LastBufferSize)
+                throw SafeReadIOCallback::EndOfStreamX(0);
               // read remaining needed bytes
               if (SizeRead > 1 && input.read(&length_buf[1], SizeRead - 1) != SizeRead - 1)
                 throw SafeReadIOCallback::EndOfStreamX(0);
 
-              FrameSize = ReadCodedSizeValue(length_buf, SizeRead, SizeUnknown);
-              if (FrameSize > TotalLacedSize)
+              const auto CodedFrameSize = ReadCodedSizeValue(length_buf, SizeRead, SizeUnknown);
+              if (CodedFrameSize > LastBufferSize - SizeRead)
                 throw SafeReadIOCallback::EndOfStreamX(0);
+              FrameSize = static_cast<std::uint32_t>(CodedFrameSize);
 
               FirstFrameLocation += SizeRead;
               SizeList[0] = FrameSize;
               LastBufferSize -= FrameSize + SizeRead;
 
               for (Index=1; Index<FrameNum; Index++) {
-                if (input.read(length_buf, 1) != 1)
+                if (LastBufferSize == 0 || input.read(length_buf, 1) != 1)
                   throw SafeReadIOCallback::EndOfStreamX(0);
 
                 // get the length of the EBML coded value
                 SizeRead = EBMLCodecLength(length_buf[0]);
+                if (SizeRead > LastBufferSize)
+                  throw SafeReadIOCallback::EndOfStreamX(0);
                 // read remaining needed bytes
                 if (SizeRead > 1 && input.read(&length_buf[1], SizeRead - 1) != SizeRead - 1)
                   throw SafeReadIOCallback::EndOfStreamX(0);
@@ -763,9 +790,10 @@ filepos_t KaxInternalBlock::ReadData(IOCallback & input, ScopeMode ReadFully)
                 if (FrameSizeDiff < 0 && FrameSize <= -FrameSizeDiff)
                   // invalid negative or 0 frame size
                   throw SafeReadIOCallback::EndOfStreamX(0);
-                FrameSize += FrameSizeDiff;
-                if (FrameSize > TotalLacedSize)
+                const auto NewFrameSize = static_cast<std::int64_t>(FrameSize) + FrameSizeDiff;
+                if (NewFrameSize > LastBufferSize - SizeRead)
                   throw SafeReadIOCallback::EndOfStreamX(0);
+                FrameSize = static_cast<std::uint32_t>(NewFrameSize);
 
                 FirstFrameLocation += SizeRead;
                 SizeList[Index] = FrameSize;
